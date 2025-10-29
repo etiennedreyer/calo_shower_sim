@@ -94,161 +94,41 @@ void DetectorConstruction::DefineMaterials()
 G4VPhysicalVolume* DetectorConstruction::DefineVolumes()
 {
   // Geometry parameters
-  fNofLayers = 10;
-  G4double absoThickness = 10.*mm;
-  G4double gapThickness =  5.*mm;
-  G4double calorSizeXY  = 10.*cm;
-
-  auto layerThickness = absoThickness + gapThickness;
-  auto calorThickness = fNofLayers * layerThickness;
-  auto worldSizeXY = 1.2 * calorSizeXY;
-  auto worldSizeZ  = 1.2 * calorThickness;
+  G4double blockSizeXY = 10. * cm;
+  G4double blockSizeZ  = 30. * cm;   // depth of material
+  G4double worldSizeXY = 1.2 * blockSizeXY;
+  G4double worldSizeZ  = 1.2 * blockSizeZ;
 
   // Get materials
   auto defaultMaterial = G4Material::GetMaterial("Galactic");
-  auto absorberMaterial = G4Material::GetMaterial("G4_Pb");
-  auto gapMaterial = G4Material::GetMaterial("liquidArgon");
+  auto detectorMaterial = G4Material::GetMaterial("G4_Pb"); // or "G4_Si", "liquidArgon", etc.
 
-  if ( ! defaultMaterial || ! absorberMaterial || ! gapMaterial ) {
+  if (!defaultMaterial || !detectorMaterial) {
     G4ExceptionDescription msg;
     msg << "Cannot retrieve materials already defined.";
-    G4Exception("DetectorConstruction::DefineVolumes()",
-      "MyCode0001", FatalException, msg);
+    G4Exception("DetectorConstruction::DefineVolumes()", "MyCode0001",
+                FatalException, msg);
   }
 
-  //
-  // World
-  //
-  auto worldS
-    = new G4Box("World",           // its name
-                 worldSizeXY/2, worldSizeXY/2, worldSizeZ/2); // its size
+  // World volume
+  auto worldS = new G4Box("World", worldSizeXY/2, worldSizeXY/2, worldSizeZ/2);
+  auto worldLV = new G4LogicalVolume(worldS, defaultMaterial, "World");
+  auto worldPV = new G4PVPlacement(nullptr, G4ThreeVector(), worldLV,
+                                   "World", nullptr, false, 0, fCheckOverlaps);
 
-  auto worldLV
-    = new G4LogicalVolume(
-                 worldS,           // its solid
-                 defaultMaterial,  // its material
-                 "World");         // its name
+  // Detector block (homogeneous material)
+  auto blockS = new G4Box("Block", blockSizeXY/2, blockSizeXY/2, blockSizeZ/2);
+  auto blockLV = new G4LogicalVolume(blockS, detectorMaterial, "BlockLV");
 
-  auto worldPV = new G4PVPlacement(nullptr,  // no rotation
-    G4ThreeVector(),                         // at (0,0,0)
-    worldLV,                                 // its logical volume
-    "World",                                 // its name
-    nullptr,                                 // its mother  volume
-    false,                                   // no boolean operation
-    0,                                       // copy number
-    fCheckOverlaps);                         // checking overlaps
+  new G4PVPlacement(nullptr, G4ThreeVector(0,0,0), blockLV,
+                    "Block", worldLV, false, 0, fCheckOverlaps);
 
-  //
-  // Calorimeter
-  //
-  auto calorimeterS
-    = new G4Box("Calorimeter",     // its name
-                 calorSizeXY/2, calorSizeXY/2, calorThickness/2); // its size
-
-  auto calorLV
-    = new G4LogicalVolume(
-                 calorimeterS,     // its solid
-                 defaultMaterial,  // its material
-                 "Calorimeter");   // its name
-
-  new G4PVPlacement(nullptr,  // no rotation
-    G4ThreeVector(),          // at (0,0,0)
-    calorLV,                  // its logical volume
-    "Calorimeter",            // its name
-    worldLV,                  // its mother  volume
-    false,                    // no boolean operation
-    0,                        // copy number
-    fCheckOverlaps);          // checking overlaps
-
-  //
-  // Layer
-  //
-  auto layerS
-    = new G4Box("Layer",           // its name
-                 calorSizeXY/2, calorSizeXY/2, layerThickness/2); //its size
-
-  auto layerLV
-    = new G4LogicalVolume(
-                 layerS,           // its solid
-                 defaultMaterial,  // its material
-                 "Layer");         // its name
-
-  new G4PVReplica(
-                 "Layer",          // its name
-                 layerLV,          // its logical volume
-                 calorLV,          // its mother
-                 kZAxis,           // axis of replication
-                 fNofLayers,        // number of replica
-                 layerThickness);  // witdth of replica
-
-  //
-  // Absorber
-  //
-  auto absorberS
-    = new G4Box("Abso",            // its name
-                 calorSizeXY/2, calorSizeXY/2, absoThickness/2); // its size
-
-  auto absorberLV
-    = new G4LogicalVolume(
-                 absorberS,        // its solid
-                 absorberMaterial, // its material
-                 "AbsoLV");        // its name
-
-  new G4PVPlacement(nullptr,                   // no rotation
-    G4ThreeVector(0., 0., -gapThickness / 2),  // its position
-    absorberLV,                                // its logical volume
-    "Abso",                                    // its name
-    layerLV,                                   // its mother  volume
-    false,                                     // no boolean operation
-    0,                                         // copy number
-    fCheckOverlaps);                           // checking overlaps
-
-  //
-  // Gap
-  //
-  auto gapS
-    = new G4Box("Gap",             // its name
-                 calorSizeXY/2, calorSizeXY/2, gapThickness/2); // its size
-
-  auto gapLV
-    = new G4LogicalVolume(
-                 gapS,             // its solid
-                 gapMaterial,      // its material
-                 "GapLV");         // its name
-
-  new G4PVPlacement(nullptr,                   // no rotation
-    G4ThreeVector(0., 0., absoThickness / 2),  // its position
-    gapLV,                                     // its logical volume
-    "Gap",                                     // its name
-    layerLV,                                   // its mother  volume
-    false,                                     // no boolean operation
-    0,                                         // copy number
-    fCheckOverlaps);                           // checking overlaps
-
-  //
-  // print parameters
-  //
-  G4cout
-    << G4endl
-    << "------------------------------------------------------------" << G4endl
-    << "---> The calorimeter is " << fNofLayers << " layers of: [ "
-    << absoThickness/mm << "mm of " << absorberMaterial->GetName()
-    << " + "
-    << gapThickness/mm << "mm of " << gapMaterial->GetName() << " ] " << G4endl
-    << "------------------------------------------------------------" << G4endl;
-
-  //
   // Visualization attributes
-  //
-  worldLV->SetVisAttributes (G4VisAttributes::GetInvisible());
+  worldLV->SetVisAttributes(G4VisAttributes::GetInvisible());
+  auto vis = new G4VisAttributes(G4Colour(0.2,0.2,1.0));
+  vis->SetForceSolid(true);
+  blockLV->SetVisAttributes(vis);
 
-  auto simpleBoxVisAtt= new G4VisAttributes(G4Colour(1.0,1.0,1.0));
-  simpleBoxVisAtt->SetVisibility(true);
-  calorLV->SetVisAttributes(simpleBoxVisAtt);
-
-  //
-  // Always return the physical World
-  //
   return worldPV;
 }
 
@@ -256,33 +136,18 @@ G4VPhysicalVolume* DetectorConstruction::DefineVolumes()
 
 void DetectorConstruction::ConstructSDandField()
 {
-  // G4SDManager::GetSDMpointer()->SetVerboseLevel(1);
+  auto sdManager = G4SDManager::GetSDMpointer();
 
-  //
-  // Sensitive detectors
-  //
-  auto absoSD
-    = new CalorimeterSD("AbsorberSD", "AbsorberHitsCollection", fNofLayers);
-  G4SDManager::GetSDMpointer()->AddNewDetector(absoSD);
-  SetSensitiveDetector("AbsoLV",absoSD);
+  // Define voxel grid parameters
+  G4int nx = 64, ny = 64, nz = 16;
+  G4double sizeX = 10. * cm;
+  G4double sizeY = 10. * cm;
+  G4double sizeZ = 30. * cm;
 
-  auto gapSD
-    = new CalorimeterSD("GapSD", "GapHitsCollection", fNofLayers);
-  G4SDManager::GetSDMpointer()->AddNewDetector(gapSD);
-  SetSensitiveDetector("GapLV",gapSD);
-
-  //
-  // Magnetic field
-  //
-  // Create global magnetic field messenger.
-  // Uniform magnetic field is then created automatically if
-  // the field value is not zero.
-  G4ThreeVector fieldValue;
-  fMagFieldMessenger = new G4GlobalMagFieldMessenger(fieldValue);
-  fMagFieldMessenger->SetVerboseLevel(1);
-
-  // Register the field messenger for deleting
-  G4AutoDelete::Register(fMagFieldMessenger);
+  auto blockSD = new CalorimeterSD("BlockSD", "BlockHitsCollection",
+                                   nx, ny, nz, sizeX, sizeY, sizeZ);
+  sdManager->AddNewDetector(blockSD);
+  SetSensitiveDetector("BlockLV", blockSD);
 }
 
 //....oooOO0OOooo........oooOO0OOooo........oooOO0OOooo........oooOO0OOooo......

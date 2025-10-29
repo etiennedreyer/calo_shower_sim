@@ -33,6 +33,7 @@
 #include "G4ThreeVector.hh"
 #include "G4SDManager.hh"
 #include "G4ios.hh"
+#include "G4AnalysisManager.hh"
 
 namespace B4c
 {
@@ -41,70 +42,50 @@ namespace B4c
 
 CalorimeterSD::CalorimeterSD(const G4String& name,
                              const G4String& hitsCollectionName,
-                             G4int nofCells)
+                             G4int nx, G4int ny, G4int nz,
+                             G4double sizeX, G4double sizeY, G4double sizeZ)
  : G4VSensitiveDetector(name),
-   fNofCells(nofCells)
+   fNx(nx), fNy(ny), fNz(nz),
+   fBlockSizeX(sizeX), fBlockSizeY(sizeY), fBlockSizeZ(sizeZ)
 {
   collectionName.insert(hitsCollectionName);
+
+  fVoxelSizeX = sizeX / nx;
+  fVoxelSizeY = sizeY / ny;
+  fVoxelSizeZ = sizeZ / nz;
+  fEdepGrid.resize(nx * ny * nz, 0.0);
 }
 
 //....oooOO0OOooo........oooOO0OOooo........oooOO0OOooo........oooOO0OOooo......
 
-void CalorimeterSD::Initialize(G4HCofThisEvent* hce)
+void CalorimeterSD::Initialize(G4HCofThisEvent*)
 {
-  // Create hits collection
-  fHitsCollection
-    = new CalorHitsCollection(SensitiveDetectorName, collectionName[0]);
-
-  // Add this collection in hce
-  auto hcID
-    = G4SDManager::GetSDMpointer()->GetCollectionID(collectionName[0]);
-  hce->AddHitsCollection( hcID, fHitsCollection );
-
-  // Create hits
-  // fNofCells for cells + one more for total sums
-  for (G4int i=0; i<fNofCells+1; i++ ) {
-    fHitsCollection->insert(new CalorHit());
-  }
+  std::fill(fEdepGrid.begin(), fEdepGrid.end(), 0.0);
 }
 
 //....oooOO0OOooo........oooOO0OOooo........oooOO0OOooo........oooOO0OOooo......
 
-G4bool CalorimeterSD::ProcessHits(G4Step* step,
-                                     G4TouchableHistory*)
+G4bool CalorimeterSD::ProcessHits(G4Step* step, G4TouchableHistory*)
 {
-  // energy deposit
   auto edep = step->GetTotalEnergyDeposit();
+  if (edep == 0.) return false;
 
-  // step length
-  G4double stepLength = 0.;
-  if ( step->GetTrack()->GetDefinition()->GetPDGCharge() != 0. ) {
-    stepLength = step->GetStepLength();
-  }
+  G4ThreeVector pos = step->GetPreStepPoint()->GetPosition();
 
-  if ( edep==0. && stepLength == 0. ) return false;
+  // Map position to voxel index
+  G4double x = pos.x() + fBlockSizeX / 2.0;
+  G4double y = pos.y() + fBlockSizeY / 2.0;
+  G4double z = pos.z() + fBlockSizeZ / 2.0;
 
-  auto touchable = (step->GetPreStepPoint()->GetTouchable());
+  int ix = int(x / fVoxelSizeX);
+  int iy = int(y / fVoxelSizeY);
+  int iz = int(z / fVoxelSizeZ);
 
-  // Get calorimeter cell id
-  auto layerNumber = touchable->GetReplicaNumber(1);
+  if (ix < 0 || ix >= fNx || iy < 0 || iy >= fNy || iz < 0 || iz >= fNz)
+    return false;  // outside detector bounds
 
-  // Get hit accounting data for this cell
-  auto hit = (*fHitsCollection)[layerNumber];
-  if ( ! hit ) {
-    G4ExceptionDescription msg;
-    msg << "Cannot access hit " << layerNumber;
-    G4Exception("CalorimeterSD::ProcessHits()",
-      "MyCode0004", FatalException, msg);
-  }
-
-  // Get hit for total accounting
-  auto hitTotal
-    = (*fHitsCollection)[fHitsCollection->entries()-1];
-
-  // Add values
-  hit->Add(edep, stepLength);
-  hitTotal->Add(edep, stepLength);
+  int idx = ix + fNx * (iy + fNy * iz);
+  fEdepGrid[idx] += edep;
 
   return true;
 }
@@ -112,16 +93,7 @@ G4bool CalorimeterSD::ProcessHits(G4Step* step,
 //....oooOO0OOooo........oooOO0OOooo........oooOO0OOooo........oooOO0OOooo......
 
 void CalorimeterSD::EndOfEvent(G4HCofThisEvent*)
-{
-  if ( verboseLevel>1 ) {
-     auto nofHits = fHitsCollection->entries();
-     G4cout
-       << G4endl
-       << "-------->Hits Collection: in this event they are " << nofHits
-       << " hits in the tracker chambers: " << G4endl;
-     for ( std::size_t i=0; i<nofHits; ++i ) (*fHitsCollection)[i]->Print();
-  }
-}
+{}
 
 //....oooOO0OOooo........oooOO0OOooo........oooOO0OOooo........oooOO0OOooo......
 

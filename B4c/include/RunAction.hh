@@ -33,6 +33,8 @@
 #include "G4UserRunAction.hh"
 #include "globals.hh"
 
+#include <vector>
+
 class G4Run;
 
 namespace B4
@@ -64,6 +66,32 @@ class RunAction : public G4UserRunAction
 
     void BeginOfRunAction(const G4Run*) override;
     void   EndOfRunAction(const G4Run*) override;
+    std::vector<G4float>& GetEnergyDepositsVector() { return fEnergyDepositsVector; }
+    std::vector<G4int>& GetEnergyXVector() { return fEnergyXVector; }
+    std::vector<G4int>& GetEnergyYVector() { return fEnergyYVector; }
+    std::vector<G4int>& GetEnergyZVector() { return fEnergyZVector; }
+    std::vector<G4int>& GetEnergyIdxVector() { return fEnergyIdxVector; }
+    void clearVectors() {
+      fEnergyDepositsVector.clear();
+      fEnergyXVector.clear();
+      fEnergyYVector.clear();
+      fEnergyZVector.clear();
+      fEnergyIdxVector.clear();
+    }
+    void reserveVectors(size_t size) {
+      fEnergyDepositsVector.reserve(size);
+      fEnergyXVector.reserve(size);
+      fEnergyYVector.reserve(size);
+      fEnergyZVector.reserve(size);
+      fEnergyIdxVector.reserve(size);
+    }
+
+  private:
+    std::vector<G4float> fEnergyDepositsVector;
+    std::vector<G4int> fEnergyXVector;
+    std::vector<G4int> fEnergyYVector;
+    std::vector<G4int> fEnergyZVector;
+    std::vector<G4int> fEnergyIdxVector;
 };
 
 }

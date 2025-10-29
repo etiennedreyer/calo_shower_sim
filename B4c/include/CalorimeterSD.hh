@@ -34,6 +34,8 @@
 
 #include "CalorHit.hh"
 
+// #include "TFile.h"
+// #include "TTree.h"
 #include <vector>
 
 class G4Step;
@@ -55,7 +57,8 @@ class CalorimeterSD : public G4VSensitiveDetector
   public:
     CalorimeterSD(const G4String& name,
                   const G4String& hitsCollectionName,
-                  G4int nofCells);
+                  G4int nx, G4int ny, G4int nz,
+                  G4double sizeX, G4double sizeY, G4double sizeZ);
     ~CalorimeterSD() override = default;
 
     // methods from base class
@@ -63,9 +66,25 @@ class CalorimeterSD : public G4VSensitiveDetector
     G4bool ProcessHits(G4Step* step, G4TouchableHistory* history) override;
     void   EndOfEvent(G4HCofThisEvent* hitCollection) override;
 
+    // Return const reference to the flattened energy grid
+    const std::vector<G4float>& GetEdepGrid() const { return fEdepGrid; }
+
+    // Clear the accumulated grid for the next event
+    void ClearGrid() { std::fill(fEdepGrid.begin(), fEdepGrid.end(), 0.0); }
+
+    // Query grid dimensions (optional convenience)
+    int GetNx() const { return fNx; }
+    int GetNy() const { return fNy; }
+    int GetNz() const { return fNz; }
+
   private:
     CalorHitsCollection* fHitsCollection = nullptr;
-    G4int fNofCells = 0;
+    // G4int fNofCells = 0;
+
+    std::vector<G4float> fEdepGrid;  // flattened 3D grid
+    G4int fNx, fNy, fNz;
+    G4double fVoxelSizeX, fVoxelSizeY, fVoxelSizeZ;
+    G4double fBlockSizeX, fBlockSizeY, fBlockSizeZ;
 };
 
 }
